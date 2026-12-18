@@ -1,14 +1,21 @@
-# Operation Sankalp — Break the Blockade
+# Operation Sankalp
 
-A 3D browser-based naval tactical action game built with Three.js, React, TypeScript, and Web Audio. Command the Indian Navy destroyer **INS Kolkata** through a contested strait in a 3-step Hunter-Killer mission:
+A 3D browser-based naval tactical action game built with Three.js, React, TypeScript, and Web Audio. Command the Indian Navy guided-missile destroyer **INS Kolkata (D63)** through a contested Strait of Hormuz across two sequential stages:
 
+### Stage 1 — Break the Blockade
+A 3-step Hunter-Killer mission to reopen the sea lane:
 1. **Step 1 — Patrol Engagement:** Intercept and sink hostile patrol boats and harassing Shahed-136 drones.
 2. **Step 2 — Minefield Breach:** Scan and clear submerged naval mines while destroying the 3 Relay Buoys powering the blockade shield.
 3. **Step 3 — Mother-Craft Finisher:** Break the shielded Mother-Craft corvette's hull and deliver a supersonic **BrahMos** strike.
 
+### Stage 2 — Convoy Escort *(Unlocked after clearing Stage 1)*
+Protect merchant shipping through the newly opened strait:
+- Escort **MT Desh Vaibhav** and **MT Swarna Jayanti** safely to the Extraction Zone.
+- Sweep mines with `[4] SONAR` and intercept incoming patrol boats, Shahed-136 drones, and missiles before the convoy is sunk.
+
 ## Live Demo
 
-- **Playable URL:**https://operation-sankalp-paradox.vercel.app/**
+- **Playable URL:** https://operation-sankalp-saga.vercel.app/
 ## Local Setup
 
 ```bash
