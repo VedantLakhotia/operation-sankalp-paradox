@@ -31,6 +31,24 @@ const INITIAL_COOLDOWNS: Record<CountermeasureId, number> = {
   sonar: 0,
 };
 
+const STAGE2_UNLOCK_KEY = 'operation_sankalp_stage2_unlocked_v1';
+
+function readStage2Unlocked(): boolean {
+  try {
+    return window.localStorage.getItem(STAGE2_UNLOCK_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveStage2Unlocked(): void {
+  try {
+    window.localStorage.setItem(STAGE2_UNLOCK_KEY, 'true');
+  } catch {
+    // Ignore storage failures
+  }
+}
+
 const ENGAGED_MESSAGES: Record<CountermeasureId, string> = {
   ciws: 'AK-630 CIWS STORM ENGAGED',
   ew: 'DRDO EW JAMMER ACTIVE',
@@ -42,9 +60,13 @@ export function App() {
   const [cameraMode, setCameraMode] = useState<CameraMode>('tactical');
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDayMode>('sunset');
   const [missionId, setMissionId] = useState<MissionId>(1);
+  const [stage2Unlocked, setStage2Unlocked] = useState<boolean>(() => readStage2Unlocked());
   const helm = useRef(new Set<string>());
   const [missionState, setMissionState] = useState<MissionState>('briefing');
   const [muted, setMuted] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [showRecords, setShowRecords] = useState<boolean>(false);
+  const [showHowToPlay, setShowHowToPlay] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [cooldowns, setCooldowns] = useState<Record<CountermeasureId, number>>(INITIAL_COOLDOWNS);
   const [brahmosCooldown, setBrahmosCooldown] = useState<number>(0);
@@ -159,6 +181,9 @@ export function App() {
   );
 
   const handleDeployFleet = useCallback(() => {
+    if (missionId === 2 && !stage2Unlocked) return;
+    setShowHowToPlay(false);
+    setShowRecords(false);
     setMissionState('active');
     if (missionId === 2) {
       showBanner('CONVOY ESCORT ACTIVE — PROTECT MERCHANT TANKERS', 'info');
@@ -167,7 +192,7 @@ export function App() {
       showBanner('HUNTER-KILLER SORTIE ACTIVE — WEAPONS FREE', 'info');
       pushRadioDispatch(STORY.dispatches.launch, 'info');
     }
-  }, [missionId, pushRadioDispatch, showBanner]);
+  }, [missionId, stage2Unlocked, pushRadioDispatch, showBanner]);
 
   const toggleCamera = useCallback(() => {
     setCameraMode((prev) =>
@@ -188,6 +213,33 @@ export function App() {
 
   const toggleMute = useCallback(() => {
     setMuted((prev) => !prev);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const navKeyboard = (
+      navigator as Navigator & {
+        keyboard?: { lock?: (keys?: string[]) => Promise<void>; unlock?: () => void };
+      }
+    ).keyboard;
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        try {
+          await navKeyboard?.lock?.(['Escape']);
+        } catch {
+          // Keyboard Lock API unsupported or blocked; fullscreen still works normally
+        }
+      } else {
+        try {
+          navKeyboard?.unlock?.();
+        } catch {
+          // Ignore unlock errors
+        }
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen restrictions in embedded/unsupported views
+    }
   }, []);
 
   const togglePause = useCallback(() => {
@@ -310,6 +362,40 @@ export function App() {
     handleRestart(2);
   }, [handleRestart]);
 
+  const handleExitToMenu = useCallback(() => {
+    victoryRecordedRef.current = false;
+    setLatestRunId(null);
+    setElapsedSeconds(0);
+    setCooldowns(INITIAL_COOLDOWNS);
+    setBrahmosCooldown(0);
+    setCombo(1);
+    setMaxCombo(1);
+    setTelemetry({
+      speedKnots: 0,
+      headingDeg: 0,
+      telegraph: 'IDLE',
+      hullIntegrity: 100,
+      dashCooldown: 0,
+      dashMaxCooldown: 3.2,
+      isDashing: false,
+    });
+    if (bannerTimeoutRef.current !== null) {
+      window.clearTimeout(bannerTimeoutRef.current);
+      bannerTimeoutRef.current = null;
+    }
+    if (radioToastTimeoutRef.current !== null) {
+      window.clearTimeout(radioToastTimeoutRef.current);
+      radioToastTimeoutRef.current = null;
+    }
+    lastDispatchTextRef.current = '';
+    setStatusBanner(null);
+    setRadioToast(null);
+    setShowHowToPlay(false);
+    setShowRecords(false);
+    setMissionState('briefing');
+    setRestartToken((n) => n + 1);
+  }, []);
+
   const handleCallsignChange = useCallback(
     (raw: string) => {
       const upper = raw.toUpperCase().slice(0, 12);
@@ -340,8 +426,14 @@ export function App() {
     );
     setLeaderboard(entries);
     setLatestRunId(newEntryId);
+
+    if (missionId === 1) {
+      saveStage2Unlocked();
+      setStage2Unlocked(true);
+    }
   }, [
     missionState,
+    missionId,
     callsign,
     threats.score,
     threats.mineHitsTaken,
@@ -397,16 +489,74 @@ export function App() {
     return () => window.clearInterval(interval);
   }, [loadProgress.ready, missionState]);
 
-  // Keyboard shortcuts on window: [V] camera, [T] optics, [M] mute, [ESC/P] pause, [R] restart, [1]-[4] countermeasures
+  // Sync fullscreen state & auto-pause if the player switches tabs mid-mission
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      const activeFs = Boolean(document.fullscreenElement);
+      setIsFullscreen(activeFs);
+      if (!activeFs) {
+        try {
+          (
+            navigator as Navigator & { keyboard?: { unlock?: () => void } }
+          ).keyboard?.unlock?.();
+        } catch {
+          // Ignore unlock errors
+        }
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        setMissionState((prev) => (prev === 'active' ? 'paused' : prev));
+      }
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  // Single centralized keyboard handler: [F11 / Alt+Enter] fullscreen, [ESC] priority (modals > active pause), [P] pause, [H] how-to-play, [V/T/M/R/1-4]
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
 
-      const k = e.key.toLowerCase();
-      if (e.key === 'Escape' || k === 'p') {
+      if (e.key === 'F11' || (e.altKey && e.key === 'Enter')) {
+        e.preventDefault();
+        void toggleFullscreen();
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        // Priority 1: Close any open modal
+        if (showHowToPlay || showRecords) {
+          setShowHowToPlay(false);
+          setShowRecords(false);
+          return;
+        }
+        // Priority 2: Start Screen or Debrief -> do nothing
+        if (missionState === 'briefing' || missionState === 'victory' || missionState === 'failed') {
+          return;
+        }
+        // Priority 3: Active gameplay / paused -> toggle Pause
         togglePause();
+        return;
+      }
+
+      const k = e.key.toLowerCase();
+      if (k === 'p') {
+        if (missionState === 'active' || missionState === 'paused') {
+          togglePause();
+        }
+        return;
+      }
+      if (k === 'h' && missionState === 'briefing') {
+        setShowHowToPlay((prev) => !prev);
+        setShowRecords(false);
         return;
       }
       if (k === 'r' && (missionState === 'paused' || missionState === 'victory' || missionState === 'failed')) {
@@ -425,7 +575,10 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     missionState,
+    showHowToPlay,
+    showRecords,
     handleRestart,
+    toggleFullscreen,
     togglePause,
     toggleMute,
     toggleCamera,
@@ -481,6 +634,7 @@ export function App() {
         showFirstRunHint={showFirstRunHint}
         onDismissFirstRunHint={() => setShowFirstRunHint(false)}
         onCallsignChange={handleCallsignChange}
+        stage2Unlocked={stage2Unlocked}
         onSelectMission={setMissionId}
         onStartStage2={handleStartStage2}
         onDeployFleet={handleDeployFleet}
@@ -488,9 +642,16 @@ export function App() {
         onToggleTimeOfDay={toggleTimeOfDay}
         onToggleMute={toggleMute}
         onTogglePause={togglePause}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
+        showRecords={showRecords}
+        setShowRecords={setShowRecords}
+        showHowToPlay={showHowToPlay}
+        setShowHowToPlay={setShowHowToPlay}
         onActivateCountermeasure={activateCountermeasure}
         onRequestBrahMos={handleRequestBrahMos}
         onRestart={() => handleRestart()}
+        onExitToMenu={handleExitToMenu}
       />
 
       {!loadProgress.ready && (

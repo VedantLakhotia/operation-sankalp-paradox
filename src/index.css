@@ -32,6 +32,34 @@
   font-family: "Share Tech Mono", monospace;
 }
 
+.font-ui {
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes modalPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-glass {
+  background: rgba(10, 18, 30, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 197, 255, 0.2);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  animation: modalPopIn 0.18s ease-out forwards;
+}
+
 .hud-panel {
   background: linear-gradient(180deg, rgba(8, 17, 32, 0.86) 0%, rgba(5, 11, 22, 0.9) 100%);
   backdrop-filter: blur(8px);

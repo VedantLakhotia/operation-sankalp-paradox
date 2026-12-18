@@ -6,6 +6,10 @@ import {
   CheckCircle2,
   Circle,
   HelpCircle,
+  Lock,
+  LogOut,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   Radio,
@@ -56,6 +60,7 @@ interface TacticalHudProps {
   showFirstRunHint: boolean;
   onDismissFirstRunHint: () => void;
   onCallsignChange: (val: string) => void;
+  stage2Unlocked: boolean;
   onSelectMission: (id: MissionId) => void;
   onStartStage2: () => void;
   onDeployFleet: () => void;
@@ -63,9 +68,16 @@ interface TacticalHudProps {
   onToggleTimeOfDay: () => void;
   onToggleMute: () => void;
   onTogglePause: () => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
+  showRecords: boolean;
+  setShowRecords: React.Dispatch<React.SetStateAction<boolean>>;
+  showHowToPlay: boolean;
+  setShowHowToPlay: React.Dispatch<React.SetStateAction<boolean>>;
   onActivateCountermeasure: (id: CountermeasureId) => void;
   onRequestBrahMos: () => void;
   onRestart: () => void;
+  onExitToMenu: () => void;
 }
 
 function formatTimer(seconds: number): string {
@@ -78,45 +90,63 @@ const SortieLeaderboardTable: React.FC<{
   entries: LeaderboardEntry[];
   latestRunId: string | null;
 }> = ({ entries, latestRunId }) => (
-  <div className="rounded-[3px] bg-[#070b12]/85 border border-slate-400/20 p-2.5 text-[11px] font-mono">
-    <div className="flex items-center justify-between border-b border-slate-400/15 pb-1.5 mb-1.5">
-      <span className="font-display text-lg font-bold tracking-[0.1em] text-[#E6EDF3] leading-none">
+  <div className="rounded-[6px] bg-[#070d17]/90 border border-slate-400/20 p-3.5 font-ui tabular">
+    <div className="flex items-center justify-between border-b border-slate-400/15 pb-2 mb-2.5">
+      <span className="font-display text-xl font-bold tracking-[0.08em] text-[#E6EDF3] leading-none">
         TOP 5 SORTIE RECORDS
       </span>
-      <span className="text-[9px] text-[#38BDF8] tracking-widest">LOCAL LOG</span>
+      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-[#38BDF8]/10 border border-[#38BDF8]/25 text-[#38BDF8] tracking-wider">
+        LOCAL LOG
+      </span>
     </div>
-    <div className="space-y-1">
+
+    {/* Column Headers */}
+    <div className="grid grid-cols-[32px_1fr_48px_64px_72px] items-center px-2.5 pb-1.5 text-[10px] font-semibold text-slate-400 tracking-wider uppercase">
+      <span>#</span>
+      <span>CALLSIGN</span>
+      <span className="text-center">RANK</span>
+      <span className="text-right">TIME</span>
+      <span className="text-right">SCORE</span>
+    </div>
+
+    <div className="space-y-1.5">
       {entries.map((entry, idx) => {
         const isLatest = latestRunId !== null && entry.id === latestRunId;
+        const rankNumColor =
+          idx === 0
+            ? 'text-[#F59E0B]'
+            : idx === 1
+              ? 'text-slate-200'
+              : idx === 2
+                ? 'text-amber-600'
+                : 'text-slate-500';
         return (
           <div
             key={entry.id}
-            className={`flex items-center justify-between px-2 py-1 rounded-[2px] ${
+            className={`grid grid-cols-[32px_1fr_48px_64px_72px] items-center px-2.5 py-1.5 rounded-[4px] text-xs ${
               isLatest
                 ? 'bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-[#E6EDF3]'
-                : 'bg-slate-900/50 text-slate-300'
+                : 'bg-slate-900/55 border border-slate-400/10 text-slate-200'
             }`}
           >
-            <div className="flex items-center gap-2 min-w-0">
-              <span className={isLatest ? 'text-[#F59E0B] font-bold' : 'text-slate-500'}>
-                #{idx + 1}
-              </span>
-              <span className={`truncate font-bold ${isLatest ? 'text-[#38BDF8]' : 'text-[#E6EDF3]'}`}>
+            <span className={`font-bold ${isLatest ? 'text-[#38BDF8]' : rankNumColor}`}>
+              #{idx + 1}
+            </span>
+            <div className="flex items-center gap-2 min-w-0 pr-2">
+              <span className={`truncate font-semibold ${isLatest ? 'text-[#38BDF8]' : 'text-[#E6EDF3]'}`}>
                 {entry.callsign}
               </span>
               {entry.isBenchmark && (
-                <span className="text-[8px] px-1 py-0.5 rounded-[2px] bg-slate-800 text-slate-400 tracking-wider">
+                <span className="shrink-0 text-[9px] font-medium px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 tracking-wide">
                   BENCHMARK
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <span className="text-[#F59E0B] font-bold">{entry.rank}</span>
-              <span className="text-slate-400">{formatTimer(entry.timeSec)}</span>
-              <span className={`w-12 text-right font-bold ${isLatest ? 'text-[#38BDF8]' : 'text-[#E6EDF3]'}`}>
-                {entry.score}
-              </span>
-            </div>
+            <span className="text-center font-bold text-[#F59E0B]">{entry.rank}</span>
+            <span className="text-right text-slate-300">{formatTimer(entry.timeSec)}</span>
+            <span className={`text-right font-bold ${isLatest ? 'text-[#38BDF8]' : 'text-[#E6EDF3]'}`}>
+              {entry.score}
+            </span>
           </div>
         );
       })}
@@ -124,37 +154,132 @@ const SortieLeaderboardTable: React.FC<{
   </div>
 );
 
-const ControlsReferenceGrid: React.FC = () => (
-  <div className="space-y-2 text-left text-[11px] font-mono">
-    <div className="rounded-[2px] bg-slate-900/65 border border-slate-400/15 px-2.5 py-2 space-y-1">
-      <div className="text-[9px] text-[#38BDF8] tracking-widest uppercase">Movement / Steering</div>
-      <div className="text-[#E6EDF3]/90">
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#38BDF8]">WASD</kbd> /{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#38BDF8]">Arrows</kbd> Helm &amp; Throttle ·{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#38BDF8]">SPACE</kbd> Evasive Dash
+const ControlsReferenceGrid: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  if (compact) {
+    return (
+      <div className="grid grid-cols-2 gap-2 text-left font-ui text-[11px]">
+        <div className="rounded-[4px] bg-slate-900/65 border border-slate-400/15 px-2.5 py-2 space-y-1.5">
+          <div className="text-[9px] font-semibold text-slate-400 tracking-wider uppercase">
+            Helm &amp; Combat
+          </div>
+          <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-slate-200">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">WASD</kbd>
+              <span>Steer</span>
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">SPACE</kbd>
+              <span>Dash</span>
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">LMB</kbd>
+              <span>Gun</span>
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#F59E0B]">F</kbd>
+              <span>BrahMos</span>
+            </span>
+          </div>
+        </div>
+        <div className="rounded-[4px] bg-slate-900/65 border border-slate-400/15 px-2.5 py-2 space-y-1.5">
+          <div className="text-[9px] font-semibold text-slate-400 tracking-wider uppercase">
+            Systems &amp; Keys
+          </div>
+          <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-slate-200">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">1–4</kbd>
+              <span>Systems</span>
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">V</kbd>
+              <span>Cam</span>
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">T</kbd>
+              <span>Optics</span>
+            </span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">R</kbd>
+              <span>Restart</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2.5 text-left font-ui text-xs">
+      <div className="rounded-[5px] bg-slate-900/65 border border-slate-400/15 px-3 py-2.5 space-y-1.5">
+        <div className="text-[10px] font-semibold text-[#38BDF8] tracking-wider uppercase">
+          Movement / Steering
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-slate-200">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">WASD / Arrows</kbd>
+            <span>Helm &amp; Throttle</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">SPACE</kbd>
+            <span>Evasive Dash</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="rounded-[5px] bg-slate-900/65 border border-slate-400/15 px-3 py-2.5 space-y-1.5">
+        <div className="text-[10px] font-semibold text-[#F59E0B] tracking-wider uppercase">
+          Aim &amp; Attack
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-slate-200">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">Mouse</kbd>
+            <span>Aim</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">LMB</kbd>
+            <span>76mm Cannon</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#F59E0B]">RMB / F</kbd>
+            <span>BrahMos Strike</span>
+          </span>
+        </div>
+      </div>
+
+      <div className="rounded-[5px] bg-slate-900/65 border border-slate-400/15 px-3 py-2.5 space-y-1.5">
+        <div className="text-[10px] font-semibold text-slate-400 tracking-wider uppercase">
+          Systems &amp; Utility
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-slate-200">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#38BDF8]">1–4</kbd>
+            <span>CIWS / Jammer / Chaff / Sonar</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">V</kbd>
+            <span>Cam</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">T</kbd>
+            <span>Optics</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">M</kbd>
+            <span>Mute</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">ESC/P</kbd>
+            <span>Pause</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <kbd className="rounded bg-slate-800 border border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-[#E6EDF3]">R</kbd>
+            <span>Restart</span>
+          </span>
+        </div>
       </div>
     </div>
-    <div className="rounded-[2px] bg-slate-900/65 border border-slate-400/15 px-2.5 py-2 space-y-1">
-      <div className="text-[9px] text-[#F59E0B] tracking-widest uppercase">Aim &amp; Attack</div>
-      <div className="text-[#E6EDF3]/90">
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#E6EDF3]">Mouse</kbd> Aim ·{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#E6EDF3]">LMB</kbd> 76mm Cannon ·{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#F59E0B]">RMB / F</kbd> BrahMos
-      </div>
-    </div>
-    <div className="rounded-[2px] bg-slate-900/65 border border-slate-400/15 px-2.5 py-2 space-y-1">
-      <div className="text-[9px] text-slate-400 tracking-widest uppercase">Systems &amp; Utility</div>
-      <div className="text-[#E6EDF3]/90 leading-relaxed">
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#38BDF8]">1–4</kbd> CIWS / Jammer / Chaff / Sonar ·{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#E6EDF3]">V</kbd> Cam ·{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#E6EDF3]">T</kbd> Optics ·{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#E6EDF3]">M</kbd> Mute ·{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#E6EDF3]">ESC/P</kbd> Pause ·{' '}
-        <kbd className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-[#E6EDF3]">R</kbd> Restart
-      </div>
-    </div>
-  </div>
-);
+  );
+};
 
 export const TacticalHud: React.FC<TacticalHudProps> = ({
   assetsReady,
@@ -180,6 +305,7 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
   showFirstRunHint,
   onDismissFirstRunHint,
   onCallsignChange,
+  stage2Unlocked,
   onSelectMission,
   onStartStage2,
   onDeployFleet,
@@ -187,12 +313,17 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
   onToggleTimeOfDay,
   onToggleMute,
   onTogglePause,
+  isFullscreen,
+  onToggleFullscreen,
+  showRecords,
+  setShowRecords,
+  showHowToPlay,
+  setShowHowToPlay,
   onActivateCountermeasure,
   onRequestBrahMos,
   onRestart,
+  onExitToMenu,
 }) => {
-  const [showRecords, setShowRecords] = useState(false);
-  const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [isMobileDevice, setIsMobileDevice] = useState(false);
   const [mobileNoticeDismissed, setMobileNoticeDismissed] = useState(false);
 
@@ -204,24 +335,6 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, []);
-
-  useEffect(() => {
-    if (missionState !== 'briefing') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-      if (e.key === 'Escape') {
-        setShowHowToPlay(false);
-        setShowRecords(false);
-        return;
-      }
-      if (e.key.toLowerCase() === 'h') {
-        setShowHowToPlay((prev) => !prev);
-        setShowRecords(false);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [missionState]);
 
   const hullBarColor =
     telemetry.hullIntegrity > 60
@@ -398,6 +511,18 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
                       : 'OVW'}
                 </span>
                 <span className="text-slate-400">V</span>
+              </button>
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                title={isFullscreen ? 'Exit Fullscreen (F11)' : 'Maximize / Fullscreen (F11)'}
+                className="inline-flex items-center gap-1 text-[#E6EDF3]/80 hover:text-[#E6EDF3] transition cursor-pointer"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5 text-[#38BDF8]" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5 text-[#E6EDF3]" />
+                )}
               </button>
               {missionState === 'active' && (
                 <button
@@ -582,20 +707,50 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
 
       {/* FULL-BLEED CINEMATIC TITLE SCREEN (LEFT-ALIGNED CONSOLE LAYOUT, NO MODAL CARD) */}
       {assetsReady && missionState === 'briefing' && (
-        <div className="briefing pointer-events-auto fixed inset-0 z-20 flex flex-col justify-between bg-gradient-to-r from-[#04080f]/90 via-[#04080f]/50 to-transparent px-10 py-10 md:px-16 md:py-14">
-          <div className="text-[11px] font-mono tracking-[0.28em] text-[#38BDF8] uppercase">
-            WESTERN NAVAL COMMAND • STRAIT OF HORMUZ
+        <div className="briefing pointer-events-auto fixed inset-0 z-20 flex flex-col justify-between bg-gradient-to-r from-[#04080f]/94 via-[#04080f]/62 via-40% to-transparent px-8 py-8 md:px-14 md:py-12">
+          <div className="flex items-center justify-between gap-4">
+            <div className="font-ui text-[11px] font-semibold tracking-[0.26em] text-[#38BDF8] uppercase">
+              WESTERN NAVAL COMMAND • STRAIT OF HORMUZ
+            </div>
+            <div className="inline-flex items-center gap-1 rounded-[6px] bg-[#0a121e]/85 backdrop-blur-[10px] border border-[#94c5ff]/20 p-1 shrink-0">
+              <button
+                type="button"
+                onClick={onToggleMute}
+                title={muted ? 'Unmute Audio (M)' : 'Mute Audio (M)'}
+                className="rounded-[4px] hover:bg-slate-800/80 p-1.5 text-[#E6EDF3] inline-flex items-center justify-center transition cursor-pointer"
+              >
+                {muted ? (
+                  <VolumeX className="w-4 h-4 text-[#EF4444]" />
+                ) : (
+                  <Volume2 className="w-4 h-4 text-[#38BDF8]" />
+                )}
+              </button>
+              <span className="h-4 w-px bg-slate-500/25" />
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                title={isFullscreen ? 'Exit Fullscreen (F11)' : 'Maximize / Fullscreen (F11)'}
+                className="rounded-[4px] hover:bg-slate-800/80 px-2.5 py-1.5 font-ui text-[11px] font-semibold tracking-wider text-[#E6EDF3] inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+                )}
+                <span className="hidden sm:inline">{isFullscreen ? 'EXIT FULLSCREEN' : 'MAXIMIZE'}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="w-[390px] max-w-full space-y-5">
+          <div className="w-[410px] max-w-full space-y-5">
             <div className="space-y-1.5">
-              <div className="text-xs font-mono tracking-[0.24em] text-[#F59E0B] uppercase">
+              <div className="font-ui text-xs font-semibold tracking-[0.22em] text-[#F59E0B] uppercase">
                 {missionId === 2 ? STORY.stage2.title : 'STAGE 1: BREAK THE BLOCKADE'}
               </div>
-              <h1 className="font-display text-6xl md:text-7xl font-bold tracking-[0.1em] text-[#E6EDF3] leading-[0.9] uppercase">
+              <h1 className="font-display text-6xl md:text-7xl font-bold tracking-[0.08em] text-[#E6EDF3] leading-[0.9] uppercase">
                 OPERATION SANKALP
               </h1>
-              <p className="font-tactical text-sm font-medium text-[#E6EDF3]/80 tracking-wide">
+              <p className="font-ui text-sm font-normal text-slate-200/85 tracking-normal">
                 {missionId === 2
                   ? STORY.stage2.tagline
                   : 'INS Kolkata (D63) — Reopen the Strait of Hormuz.'}
@@ -607,10 +762,10 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectMission(1)}
-                  className={`rounded-[2px] border px-2.5 py-1.5 text-[10px] font-mono tracking-wider transition cursor-pointer whitespace-nowrap ${
+                  className={`rounded-[5px] border px-3 py-2 font-ui text-[11px] font-semibold tracking-wider transition cursor-pointer whitespace-nowrap ${
                     missionId === 1
-                      ? 'bg-[#38BDF8]/20 border-[#38BDF8]/80 text-[#E6EDF3] font-bold'
-                      : 'bg-[#070b12]/70 border-slate-400/20 text-slate-400 hover:text-[#E6EDF3]'
+                      ? 'bg-[#38BDF8]/20 border-[#38BDF8]/85 text-[#E6EDF3]'
+                      : 'bg-[#0a121e]/75 border-slate-400/20 text-slate-400 hover:border-slate-300/40 hover:text-[#E6EDF3]'
                   }`}
                 >
                   STAGE 1 · BLOCKADE
@@ -618,33 +773,58 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectMission(2)}
-                  className={`rounded-[2px] border px-2.5 py-1.5 text-[10px] font-mono tracking-wider transition cursor-pointer whitespace-nowrap ${
+                  title={
+                    stage2Unlocked
+                      ? 'Stage 2: Convoy Escort'
+                      : 'Preview Stage 2 (Complete Stage 1 to unlock)'
+                  }
+                  className={`rounded-[5px] border px-3 py-2 font-ui text-[11px] font-semibold tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                     missionId === 2
-                      ? 'bg-[#38BDF8]/20 border-[#38BDF8]/80 text-[#E6EDF3] font-bold'
-                      : 'bg-[#070b12]/70 border-slate-400/20 text-slate-400 hover:text-[#E6EDF3]'
+                      ? 'bg-[#38BDF8]/20 border-[#38BDF8]/85 text-[#E6EDF3]'
+                      : 'bg-[#0a121e]/75 border-slate-400/20 text-slate-400 hover:border-slate-300/40 hover:text-[#E6EDF3]'
                   }`}
                 >
-                  STAGE 2 · CONVOY ESCORT
+                  {!stage2Unlocked && <Lock className="w-3 h-3 text-[#F59E0B] shrink-0" />}
+                  <span>STAGE 2 · CONVOY ESCORT</span>
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={onDeployFleet}
-                className="w-full rounded-[2px] bg-[#38BDF8]/20 hover:bg-[#38BDF8]/35 border border-[#38BDF8]/80 px-6 py-2.5 font-display text-2xl font-bold tracking-[0.14em] text-[#E6EDF3] flex items-center justify-center gap-2.5 transition cursor-pointer whitespace-nowrap"
-              >
-                <Play className="w-4 h-4 fill-current text-[#38BDF8]" />
-                <span>LAUNCH MISSION</span>
-              </button>
+              {(() => {
+                const stageLocked = missionId === 2 && !stage2Unlocked;
+                return (
+                  <button
+                    type="button"
+                    disabled={stageLocked}
+                    onClick={onDeployFleet}
+                    className={`w-full rounded-[5px] border px-6 py-2.5 font-display text-2xl font-bold tracking-[0.14em] flex items-center justify-center gap-2.5 transition whitespace-nowrap ${
+                      stageLocked
+                        ? 'bg-slate-900/80 border-slate-500/35 text-slate-400 cursor-not-allowed'
+                        : 'bg-[#38BDF8]/25 hover:bg-[#38BDF8]/35 border-[#38BDF8]/90 text-[#E6EDF3] cursor-pointer'
+                    }`}
+                  >
+                    {stageLocked ? (
+                      <>
+                        <Lock className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                        <span>COMPLETE STAGE 1 TO UNLOCK</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-4 h-4 fill-current text-[#38BDF8]" />
+                        <span>LAUNCH MISSION</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })()}
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setShowHowToPlay(true);
                     setShowRecords(false);
                   }}
-                  className="rounded-[2px] bg-[#070b12]/80 hover:bg-slate-900 border border-slate-400/25 px-3 py-2 text-[11px] font-mono tracking-wider text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                  className="h-9 rounded-[5px] bg-[#0a121e]/80 hover:bg-slate-800/85 border border-slate-400/25 px-2.5 font-ui text-[11px] font-semibold tracking-wider text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                 >
                   <HelpCircle className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
                   <span>HOW TO PLAY</span>
@@ -656,7 +836,7 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
                     setShowRecords(true);
                     setShowHowToPlay(false);
                   }}
-                  className="rounded-[2px] bg-[#070b12]/80 hover:bg-slate-900 border border-slate-400/25 px-3 py-2 text-[11px] font-mono tracking-wider text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                  className="h-9 rounded-[5px] bg-[#0a121e]/80 hover:bg-slate-800/85 border border-slate-400/25 px-2.5 font-ui text-[11px] font-semibold tracking-wider text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                 >
                   <Award className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
                   <span>RECORDS</span>
@@ -665,7 +845,7 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
                 <button
                   type="button"
                   onClick={onToggleTimeOfDay}
-                  className="rounded-[2px] bg-[#070b12]/80 hover:bg-slate-900 border border-slate-400/25 px-3.5 py-2 text-[11px] font-mono tracking-wider text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                  className="h-9 rounded-[5px] bg-[#0a121e]/80 hover:bg-slate-800/85 border border-slate-400/25 px-2.5 font-ui text-[11px] font-semibold tracking-wider text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                 >
                   <Sun className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
                   <span>{timeOfDay === 'daylight' ? 'DAY' : 'DUSK'}</span>
@@ -674,8 +854,8 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
             </div>
           </div>
 
-          <div className="text-[11px] font-mono text-slate-200 opacity-65 tracking-wider">
-            WASD: MOVE · MOUSE: AIM &amp; FIRE · SPACE: DASH · 1-4: SYSTEMS · F: BRAHMOS · M: MUTE · ESC: PAUSE
+          <div className="font-ui text-[11px] font-medium text-slate-200/85 tracking-[0.09em]">
+            WASD: MOVE &nbsp;·&nbsp; MOUSE: AIM &amp; FIRE &nbsp;·&nbsp; SPACE: DASH &nbsp;·&nbsp; 1–4: SYSTEMS &nbsp;·&nbsp; F: BRAHMOS &nbsp;·&nbsp; M: MUTE &nbsp;·&nbsp; ESC: PAUSE
           </div>
         </div>
       )}
@@ -683,21 +863,21 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
       {/* MOBILE NOTICE SIGN: RECOMMENDED ON DESKTOP / LAPTOP + PLAY ANYWAY */}
       {assetsReady && missionState === 'briefing' && isMobileDevice && !mobileNoticeDismissed && (
         <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-[#04080f]/84 backdrop-blur-[6px] p-4">
-          <div className="w-full max-w-sm backdrop-blur-[6px] bg-[#070b12]/95 border border-[#F59E0B]/45 rounded-[3px] p-5 text-center space-y-3.5 shadow-2xl">
-            <div className="text-[10px] font-mono tracking-[0.24em] text-[#F59E0B] uppercase flex items-center justify-center gap-1.5">
+          <div className="modal-glass border-t-2 border-t-[#F59E0B] w-full max-w-sm rounded-[8px] p-5 space-y-3.5 text-center">
+            <div className="font-ui text-[10px] font-semibold tracking-[0.22em] text-[#F59E0B] uppercase flex items-center justify-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5" />
               <span>COMMAND NOTICE</span>
             </div>
-            <h2 className="font-display text-3xl font-bold tracking-[0.1em] text-[#E6EDF3] leading-none">
+            <h2 className="font-display text-3xl font-bold tracking-[0.08em] text-[#E6EDF3] leading-none">
               BEST ON DESKTOP OR LAPTOP
             </h2>
-            <p className="font-tactical text-xs text-slate-300 leading-relaxed">
+            <p className="font-ui text-xs text-slate-300 leading-relaxed">
               Operation Sankalp is designed for a larger screen with precision mouse aiming and keyboard controls. Touch controls are enabled if you continue.
             </p>
             <button
               type="button"
               onClick={() => setMobileNoticeDismissed(true)}
-              className="w-full rounded-[2px] bg-[#38BDF8]/20 hover:bg-[#38BDF8]/35 border border-[#38BDF8]/80 py-2.5 font-display text-xl font-bold tracking-[0.14em] text-[#E6EDF3] flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full h-10 rounded-[5px] bg-[#38BDF8]/25 hover:bg-[#38BDF8]/35 border border-[#38BDF8]/85 font-display text-xl font-bold tracking-[0.14em] text-[#E6EDF3] flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current text-[#38BDF8]" />
               <span>PLAY ANYWAY</span>
@@ -708,16 +888,21 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
 
       {/* CENTERED MODAL: RECORDS */}
       {assetsReady && missionState === 'briefing' && showRecords && (
-        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#04080f]/75 backdrop-blur-[5px] p-4">
-          <div className="w-full max-w-md backdrop-blur-[6px] bg-[#070b12]/94 border border-slate-400/25 rounded-[3px] p-4 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-400/15 pb-2">
-              <span className="font-display text-2xl font-bold tracking-[0.1em] text-[#E6EDF3] leading-none">
-                SORTIE RECORDS
-              </span>
+        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#04080f]/75 backdrop-blur-[6px] p-4">
+          <div className="modal-glass border-t-2 border-t-[#F59E0B] w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-[8px] p-5 space-y-4">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-400/15 pb-3">
+              <div>
+                <div className="font-ui text-[10px] font-semibold tracking-[0.2em] text-[#F59E0B] uppercase">
+                  WESTERN NAVAL COMMAND
+                </div>
+                <h2 className="font-display text-3xl font-bold tracking-[0.08em] text-[#E6EDF3] leading-none mt-0.5">
+                  SORTIE RECORDS
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowRecords(false)}
-                className="text-[10px] font-mono text-slate-400 hover:text-[#E6EDF3] flex items-center gap-1 cursor-pointer"
+                className="rounded-[5px] bg-slate-900/80 hover:bg-slate-800 border border-slate-400/25 px-3 py-1.5 font-ui text-[11px] font-semibold text-slate-300 hover:text-[#E6EDF3] inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>CLOSE [ESC]</span>
                 <X className="w-3.5 h-3.5" />
@@ -728,193 +913,290 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
         </div>
       )}
 
-      {/* CENTERED MODAL: HOW TO PLAY & MISSION BRIEFING */}
+      {/* CENTERED MODAL: MISSION BRIEFING & HOW TO PLAY (2-COLUMN) */}
       {assetsReady && missionState === 'briefing' && showHowToPlay && (
-        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#04080f]/75 backdrop-blur-[5px] p-4">
-          <div className="w-full max-w-lg backdrop-blur-[6px] bg-[#070b12]/94 border border-slate-400/25 rounded-[3px] p-5 space-y-3.5">
-            <div className="flex items-center justify-between border-b border-slate-400/15 pb-2">
-              <span className="font-display text-2xl font-bold tracking-[0.1em] text-[#E6EDF3] leading-none">
-                MISSION BRIEFING &amp; HOW TO PLAY
-              </span>
+        <div className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#04080f]/75 backdrop-blur-[6px] p-4">
+          <div className="modal-glass border-t-2 border-t-[#F59E0B] w-full max-w-3xl max-h-[90dvh] overflow-y-auto rounded-[8px] p-5 md:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-400/15 pb-3">
+              <div>
+                <div className="font-ui text-[10px] font-semibold tracking-[0.2em] text-[#F59E0B] uppercase">
+                  WESTERN NAVAL COMMAND · TACTICAL GUIDE
+                </div>
+                <h2 className="font-display text-3xl font-bold tracking-[0.08em] text-[#E6EDF3] leading-none mt-0.5">
+                  MISSION BRIEFING &amp; HOW TO PLAY
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowHowToPlay(false)}
-                className="text-[10px] font-mono text-slate-400 hover:text-[#E6EDF3] flex items-center gap-1 cursor-pointer"
+                className="rounded-[5px] bg-slate-900/80 hover:bg-slate-800 border border-slate-400/25 px-3 py-1.5 font-ui text-[11px] font-semibold text-slate-300 hover:text-[#E6EDF3] inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <span>CLOSE [ESC]</span>
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="border-l-2 border-[#38BDF8]/70 pl-3 space-y-1 font-tactical text-xs text-[#E6EDF3]/90 leading-snug">
-              <div>
-                <span className="font-mono text-[10px] text-[#F59E0B] tracking-wider">SITUATION //</span>{' '}
-                {STORY.briefing.situation}
-              </div>
-              <div>
-                <span className="font-mono text-[10px] text-[#38BDF8] tracking-wider">VESSEL //</span>{' '}
-                {STORY.briefing.vessel}
-              </div>
-              <div>
-                <span className="font-mono text-[10px] text-[#E6EDF3] tracking-wider">MISSION AIM //</span>{' '}
-                {STORY.briefing.missionAim}
-              </div>
-            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {/* Left Column: Briefing & 3-Step Loop */}
+              <div className="space-y-3">
+                <div className="rounded-[5px] bg-slate-900/60 border border-slate-400/15 border-l-2 border-l-[#38BDF8] p-3.5 space-y-2.5 font-ui text-xs text-slate-200 leading-relaxed">
+                  <div>
+                    <div className="text-[10px] font-semibold text-[#F59E0B] tracking-wider uppercase">
+                      Situation
+                    </div>
+                    <div>{STORY.briefing.situation}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold text-[#38BDF8] tracking-wider uppercase">
+                      Vessel
+                    </div>
+                    <div>{STORY.briefing.vessel}</div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold text-slate-300 tracking-wider uppercase">
+                      Mission Aim
+                    </div>
+                    <div>{STORY.briefing.missionAim}</div>
+                  </div>
+                </div>
 
-            <div className="rounded-[2px] bg-slate-900/65 border border-slate-400/15 px-2.5 py-2 text-left text-[11px] font-mono space-y-1">
-              <div className="text-[9px] text-[#F59E0B] tracking-widest uppercase">3-Step Mission Loop</div>
-              <div className="text-[#E6EDF3]/90">
-                <span className="text-[#38BDF8] font-bold">1.</span> Sink Patrol Boats &amp; Drones to charge BrahMos.
+                <div className="rounded-[5px] bg-slate-900/65 border border-slate-400/15 p-3.5 font-ui text-xs space-y-2">
+                  <div className="text-[10px] font-semibold text-[#F59E0B] tracking-wider uppercase">
+                    3-Step Mission Loop
+                  </div>
+                  <div className="flex items-start gap-2.5 text-slate-200">
+                    <span className="shrink-0 w-5 h-5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-[#38BDF8] text-[10px] font-bold flex items-center justify-center">
+                      1
+                    </span>
+                    <span>Sink Patrol Boats &amp; Drones to charge BrahMos.</span>
+                  </div>
+                  <div className="flex items-start gap-2.5 text-slate-200">
+                    <span className="shrink-0 w-5 h-5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/50 text-[#38BDF8] text-[10px] font-bold flex items-center justify-center">
+                      2
+                    </span>
+                    <span>
+                      Ping mines (<strong className="text-[#38BDF8]">[4]</strong>) &amp; destroy Relay Buoys to drop Flagship shield.
+                    </span>
+                  </div>
+                  <div className="flex items-start gap-2.5 text-slate-200">
+                    <span className="shrink-0 w-5 h-5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/50 text-[#F59E0B] text-[10px] font-bold flex items-center justify-center">
+                      3
+                    </span>
+                    <span>
+                      Break Flagship below 50% &amp; finish with <strong className="text-[#F59E0B]">[F] BRAHMOS</strong>.
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="text-[#E6EDF3]/90">
-                <span className="text-[#38BDF8] font-bold">2.</span> Ping mines (<span className="text-[#38BDF8]">[4]</span>) &amp; destroy Relay Buoys to drop Flagship shield.
-              </div>
-              <div className="text-[#E6EDF3]/90">
-                <span className="text-[#38BDF8] font-bold">3.</span> Break Flagship below 50% &amp; finish with <span className="text-[#F59E0B]">[F] BRAHMOS</span>.
-              </div>
-            </div>
 
-            <ControlsReferenceGrid />
+              {/* Right Column: Controls */}
+              <ControlsReferenceGrid />
+            </div>
           </div>
         </div>
       )}
 
       {/* PAUSE OVERLAY */}
       {missionState === 'paused' && (
-        <div className="pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-[#04080f]/75 backdrop-blur-[4px] p-4">
-          <div className="backdrop-blur-[6px] bg-[#070b12]/92 border border-slate-400/25 rounded-[4px] p-6 w-full max-w-md text-center space-y-4">
-            <div className="text-[10px] font-mono tracking-[0.24em] text-[#38BDF8] uppercase">
-              WESTERN NAVAL COMMAND
+        <div className="pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-[#04080f]/75 backdrop-blur-[6px] p-4">
+          <div className="modal-glass border-t-2 border-t-[#38BDF8] rounded-[8px] p-5 w-full max-w-md max-h-[90dvh] overflow-y-auto text-center space-y-4">
+            <div>
+              <div className="font-ui text-[10px] font-semibold tracking-[0.22em] text-[#38BDF8] uppercase">
+                WESTERN NAVAL COMMAND
+              </div>
+              <h2 className="font-display text-4xl font-bold tracking-[0.1em] text-[#E6EDF3] leading-none mt-1">
+                MISSION PAUSED
+              </h2>
             </div>
-            <h2 className="font-display text-4xl font-bold tracking-[0.12em] text-[#E6EDF3]">
-              MISSION PAUSED
-            </h2>
-            <ControlsReferenceGrid />
-            <div className="flex items-center gap-2.5">
+
+            <div className="space-y-2">
               <button
                 type="button"
                 onClick={onTogglePause}
-                className="flex-1 rounded-[3px] bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/70 py-2 text-xs font-mono font-bold tracking-widest text-[#E6EDF3] flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full h-10 rounded-[5px] bg-[#38BDF8]/25 hover:bg-[#38BDF8]/35 border border-[#38BDF8]/85 font-ui text-xs font-bold tracking-widest text-[#E6EDF3] inline-flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current text-[#38BDF8]" />
-                <span>RESUME</span>
+                <span>RESUME MISSION</span>
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onRestart}
+                  className="h-9 rounded-[5px] bg-slate-900/80 hover:bg-slate-800 border border-slate-400/25 font-ui text-xs font-semibold tracking-wider text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>RESTART</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onExitToMenu}
+                  className="h-9 rounded-[5px] bg-slate-900/80 hover:bg-[#EF4444]/15 border border-slate-400/25 hover:border-[#EF4444]/50 font-ui text-xs font-semibold tracking-wider text-slate-300 hover:text-[#EF4444] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>EXIT TO MENU</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 font-ui text-[11px] font-medium">
+              <button
+                type="button"
+                onClick={onToggleMute}
+                className={`h-8 rounded-[4px] border px-2 inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                  !muted
+                    ? 'bg-[#38BDF8]/12 border-[#38BDF8]/40 text-[#E6EDF3]'
+                    : 'bg-slate-900/75 border-slate-400/20 text-slate-400 hover:text-[#E6EDF3]'
+                }`}
+              >
+                {muted ? (
+                  <VolumeX className="w-3.5 h-3.5 text-[#EF4444]" />
+                ) : (
+                  <Volume2 className="w-3.5 h-3.5 text-[#38BDF8]" />
+                )}
+                <span>{muted ? 'MUTED' : 'SOUND ON'}</span>
               </button>
               <button
                 type="button"
-                onClick={onRestart}
-                className="flex-1 rounded-[3px] bg-slate-900/80 hover:bg-slate-800 border border-slate-400/25 py-2 text-xs font-mono font-bold tracking-widest text-[#E6EDF3] flex items-center justify-center gap-2 transition cursor-pointer"
+                onClick={onToggleTimeOfDay}
+                className="h-8 rounded-[4px] bg-slate-900/75 hover:bg-slate-800 border border-slate-400/25 px-2 text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>RESTART</span>
+                <Sun className="w-3.5 h-3.5 text-[#F59E0B]" />
+                <span>{timeOfDay === 'daylight' ? 'DAY' : 'DUSK'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                className={`h-8 rounded-[4px] border px-2 inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                  isFullscreen
+                    ? 'bg-[#38BDF8]/12 border-[#38BDF8]/40 text-[#E6EDF3]'
+                    : 'bg-slate-900/75 hover:bg-slate-800 border-slate-400/25 text-[#E6EDF3]'
+                }`}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5 text-[#38BDF8]" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5 text-[#38BDF8]" />
+                )}
+                <span>{isFullscreen ? 'WINDOWED' : 'MAXIMIZE'}</span>
               </button>
             </div>
+
+            <ControlsReferenceGrid compact />
           </div>
         </div>
       )}
 
       {/* MISSION DEBRIEF OVERLAY */}
       {(missionState === 'victory' || missionState === 'failed') && (
-        <div className="pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-[#04080f]/75 backdrop-blur-[4px] p-4">
-          <div className="backdrop-blur-[6px] bg-[#070b12]/92 border border-slate-400/25 rounded-[4px] p-6 w-full max-w-md text-center space-y-4">
-            <div
-              className={`text-[10px] font-mono tracking-[0.22em] uppercase ${
-                missionState === 'victory' ? 'text-[#38BDF8]' : 'text-[#EF4444]'
-              }`}
-            >
-              WESTERN NAVAL COMMAND · DEBRIEF
+        <div className="pointer-events-auto fixed inset-0 z-20 flex items-center justify-center bg-[#04080f]/78 backdrop-blur-[6px] p-4">
+          <div
+            className={`modal-glass border-t-2 rounded-[8px] p-5 w-full max-w-lg max-h-[90dvh] overflow-y-auto text-center space-y-3.5 ${
+              missionState === 'victory' ? 'border-t-[#F59E0B]' : 'border-t-[#EF4444]'
+            }`}
+          >
+            <div>
+              <div
+                className={`inline-block font-ui text-[10px] font-semibold tracking-[0.2em] uppercase px-2.5 py-0.5 rounded ${
+                  missionState === 'victory'
+                    ? 'bg-[#38BDF8]/10 text-[#38BDF8] border border-[#38BDF8]/25'
+                    : 'bg-[#EF4444]/10 text-[#EF4444] border border-[#EF4444]/25'
+                }`}
+              >
+                WESTERN NAVAL COMMAND · DEBRIEF
+              </div>
+              <h2 className="font-display text-4xl font-bold tracking-[0.1em] text-[#E6EDF3] leading-none mt-2">
+                {missionState === 'victory'
+                  ? missionId === 2
+                    ? STORY.stage2.victoryTitle
+                    : STORY.debrief.victoryTitle
+                  : STORY.debrief.defeatTitle}
+              </h2>
             </div>
-            <h2 className="font-display text-4xl font-bold tracking-[0.12em] text-[#E6EDF3]">
-              {missionState === 'victory'
-                ? missionId === 2
-                  ? STORY.stage2.victoryTitle
-                  : STORY.debrief.victoryTitle
-                : STORY.debrief.defeatTitle}
-            </h2>
 
             {missionState === 'victory' ? (
-              <p className="text-xs font-mono text-[#E6EDF3]/85">
+              <p className="font-ui text-xs text-slate-200/90">
                 {missionId === 2 ? STORY.stage2.victoryOutcome : STORY.debrief.victoryOutcome}
               </p>
             ) : (
-              <div className="space-y-1">
-                <div className="text-[11px] font-mono font-bold text-[#F59E0B]">
+              <div className="space-y-1 font-ui">
+                <div className="text-xs font-semibold text-[#F59E0B]">
                   {missionId === 2 && (threats.convoyAlive ?? 1) === 0
                     ? STORY.stage2.defeatConvoyLost
                     : STORY.debrief.phaseLabels[threats.missionStep]}
                 </div>
-                <p className="text-xs font-mono text-slate-300">{STORY.debrief.defeatRadio}</p>
+                <p className="text-xs text-slate-300">{STORY.debrief.defeatRadio}</p>
               </div>
             )}
 
             {missionState === 'victory' && (
-              <div className="inline-flex items-center gap-2 rounded-[2px] bg-[#F59E0B]/15 border border-[#F59E0B]/50 px-3 py-1 text-xs font-mono font-bold text-[#F59E0B] tracking-widest">
+              <div className="inline-flex items-center gap-2.5 rounded-[5px] bg-[#F59E0B]/15 border border-[#F59E0B]/50 px-3.5 py-1 font-display text-xl font-bold text-[#F59E0B] tracking-widest tabular">
                 <span>RANK {overallRank}</span>
-                <span>·</span>
-                <span>{formatTimer(elapsedSeconds)}</span>
+                <span className="text-slate-400 text-sm">·</span>
+                <span className="font-ui text-xs font-semibold">{formatTimer(elapsedSeconds)}</span>
               </div>
             )}
 
-            <div className="rounded-[3px] bg-slate-900/60 border border-slate-400/15 p-3 space-y-2 text-left text-xs font-mono">
-              <div className="flex items-center justify-between">
+            <div className="rounded-[6px] bg-slate-900/65 border border-slate-400/15 p-3 space-y-2 text-left font-ui text-xs">
+              <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-[#E6EDF3]">
                   {medalBlockade ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#38BDF8]" />
+                    <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" />
                   ) : (
-                    <Circle className="w-4 h-4 text-slate-600" />
+                    <Circle className="w-4 h-4 text-slate-600 shrink-0" />
                   )}
-                  <span className="font-bold">BLOCKADE BROKEN</span>
+                  <span className="font-semibold">BLOCKADE BROKEN</span>
                 </span>
-                <span className="text-[10px] text-slate-400">Complete 3-step mission</span>
+                <span className="text-[11px] text-slate-400 whitespace-nowrap">Complete 3-step mission</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-[#E6EDF3]">
                   {medalCleanHull ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#38BDF8]" />
+                    <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" />
                   ) : (
-                    <Circle className="w-4 h-4 text-slate-600" />
+                    <Circle className="w-4 h-4 text-slate-600 shrink-0" />
                   )}
-                  <span className="font-bold">CLEAN HULL</span>
+                  <span className="font-semibold">CLEAN HULL</span>
                 </span>
-                <span className="text-[10px] text-slate-400">&gt;75% hull &amp; 0 mine hits</span>
+                <span className="text-[11px] text-slate-400 whitespace-nowrap">&gt;75% hull &amp; 0 mine hits</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-[#E6EDF3]">
                   {medalSpeedRun ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#38BDF8]" />
+                    <CheckCircle2 className="w-4 h-4 text-[#38BDF8] shrink-0" />
                   ) : (
-                    <Circle className="w-4 h-4 text-slate-600" />
+                    <Circle className="w-4 h-4 text-slate-600 shrink-0" />
                   )}
-                  <span className="font-bold">SPEED RUN</span>
+                  <span className="font-semibold">SPEED RUN</span>
                 </span>
-                <span className="text-[10px] text-slate-400">Cleared under 02:15</span>
+                <span className="text-[11px] text-slate-400 whitespace-nowrap">Cleared under 02:15</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-xs font-mono">
-              <div className="rounded-[3px] bg-slate-900/60 border border-slate-400/15 p-2">
-                <div className="text-[10px] text-slate-400">SCORE</div>
-                <div className="text-sm font-bold text-[#38BDF8] mt-0.5">{threats.score}</div>
+            <div className="grid grid-cols-3 gap-2.5 font-ui tabular">
+              <div className="rounded-[5px] bg-slate-900/65 border border-slate-400/15 py-2.5 px-2">
+                <div className="text-[10px] font-semibold text-slate-400 tracking-wider">SCORE</div>
+                <div className="text-lg font-bold text-[#38BDF8] mt-0.5">{threats.score}</div>
               </div>
-              <div className="rounded-[3px] bg-slate-900/60 border border-slate-400/15 p-2">
-                <div className="text-[10px] text-slate-400">ACCURACY</div>
-                <div className="text-sm font-bold text-[#E6EDF3] mt-0.5">
+              <div className="rounded-[5px] bg-slate-900/65 border border-slate-400/15 py-2.5 px-2">
+                <div className="text-[10px] font-semibold text-slate-400 tracking-wider">ACCURACY</div>
+                <div className="text-lg font-bold text-[#E6EDF3] mt-0.5">
                   {threats.shotsFired > 0
                     ? `${Math.round((threats.shotsHit / threats.shotsFired) * 100)}%`
                     : '0%'}
                 </div>
               </div>
-              <div className="rounded-[3px] bg-slate-900/60 border border-slate-400/15 p-2">
-                <div className="text-[10px] text-slate-400">HULL</div>
-                <div className="text-sm font-bold text-[#38BDF8] mt-0.5">
+              <div className="rounded-[5px] bg-slate-900/65 border border-slate-400/15 py-2.5 px-2">
+                <div className="text-[10px] font-semibold text-slate-400 tracking-wider">HULL</div>
+                <div className="text-lg font-bold text-[#38BDF8] mt-0.5">
                   {telemetry.hullIntegrity}%
                 </div>
               </div>
             </div>
 
             {missionState === 'victory' && (
-              <div className="space-y-3 text-left">
-                <div className="flex items-center justify-between gap-2 rounded-[3px] bg-slate-900/60 border border-slate-400/15 px-3 py-1.5 text-xs font-mono">
-                  <label htmlFor="sortie-callsign" className="text-[10px] text-slate-400 tracking-wider">
+              <div className="space-y-2.5 text-left">
+                <div className="flex items-center justify-between gap-2 rounded-[5px] bg-slate-900/65 border border-slate-400/15 px-3 py-2 font-ui text-xs">
+                  <label htmlFor="sortie-callsign" className="text-[10px] font-semibold text-slate-400 tracking-wider">
                     CALLSIGN
                   </label>
                   <input
@@ -925,7 +1207,7 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
                     maxLength={12}
                     onChange={(e) => onCallsignChange(e.target.value)}
                     placeholder="COMMANDER"
-                    className="bg-transparent text-right font-mono font-bold text-[#38BDF8] tracking-wider outline-none border-b border-slate-600 focus:border-[#38BDF8] w-36 uppercase"
+                    className="bg-transparent text-right font-ui font-bold text-[#38BDF8] tracking-wider outline-none border-b border-slate-600 focus:border-[#38BDF8] w-36 uppercase"
                   />
                 </div>
                 <SortieLeaderboardTable entries={leaderboard} latestRunId={latestRunId} />
@@ -936,21 +1218,31 @@ export const TacticalHud: React.FC<TacticalHudProps> = ({
               <button
                 type="button"
                 onClick={onStartStage2}
-                className="w-full rounded-[3px] bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border border-[#F59E0B]/70 py-2.5 text-xs font-mono font-bold tracking-widest text-[#F59E0B] flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full h-10 rounded-[5px] bg-[#F59E0B]/20 hover:bg-[#F59E0B]/30 border border-[#F59E0B]/75 font-ui text-xs font-bold tracking-widest text-[#F59E0B] flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>NEXT: STAGE 2 — CONVOY ESCORT</span>
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onRestart}
-              className="w-full rounded-[3px] bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/70 py-2.5 text-xs font-mono font-bold tracking-widest text-[#E6EDF3] flex items-center justify-center gap-2 transition cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{missionState === 'victory' ? 'PLAY AGAIN' : STORY.debrief.defeatButton}</span>
-            </button>
+            <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+              <button
+                type="button"
+                onClick={onRestart}
+                className="h-10 rounded-[5px] bg-[#38BDF8]/25 hover:bg-[#38BDF8]/35 border border-[#38BDF8]/80 font-ui text-xs font-bold tracking-wider text-[#E6EDF3] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{missionState === 'victory' ? 'PLAY AGAIN' : STORY.debrief.defeatButton}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onExitToMenu}
+                className="h-10 rounded-[5px] bg-slate-900/80 hover:bg-[#EF4444]/15 border border-slate-400/25 hover:border-[#EF4444]/50 font-ui text-xs font-semibold tracking-wider text-slate-300 hover:text-[#EF4444] inline-flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>EXIT TO MENU</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
