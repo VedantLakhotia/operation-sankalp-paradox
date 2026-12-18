@@ -8,7 +8,7 @@ A 3D browser-based naval tactical action game built with Three.js, React, TypeSc
 
 ## Live Demo
 
-- **Playable URL:**https://operation-sankalp-saga.vercel.app/ **
+- **Playable URL:**https://operation-sankalp-paradox.vercel.app/**
 ## Local Setup
 
 ```bash
