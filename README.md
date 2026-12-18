@@ -15,7 +15,7 @@ Protect merchant shipping through the newly opened strait:
 
 ## Live Demo
 
-- **Playable URL:** https://operation-sankalp-saga.vercel.app/
+- **Playable URL:** https://operation-sankalp-paradox.vercel.app/
 ## Local Setup
 
 ```bash
